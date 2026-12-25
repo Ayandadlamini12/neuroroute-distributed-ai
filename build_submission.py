@@ -1,0 +1,60 @@
+"""Build the Final Project submission ZIP archive (411221337_Final_Project.zip)."""
+
+from __future__ import annotations
+
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+OUT_ZIP = ROOT / "411221337_Final_Project.zip"
+
+INCLUDE_FILES = [
+    "README.md",
+    "DEMO_GUIDE.md",
+    "requirements.txt",
+    "pytest.ini",
+    "Dockerfile",
+    "docker-compose.yml",
+    ".env.example",
+    "411221337_Final_Report.pdf",
+    ".vscode/settings.json",
+    ".vscode/tasks.json",
+    "src/__init__.py",
+    "src/common/__init__.py",
+    "src/common/lamport.py",
+    "src/common/security.py",
+    "src/common/ai_engine.py",
+    "src/worker/__init__.py",
+    "src/worker/app.py",
+    "src/router/__init__.py",
+    "src/router/scheduler.py",
+    "src/gateway/__init__.py",
+    "src/gateway/app.py",
+    "src/gateway/static/index.html",
+    "experiments/run_benchmarks.py",
+    "tests/test_lamport_and_ai.py",
+    "tests/test_router_scheduling.py",
+    "tests/test_security_and_consent.py",
+    "evidence/pytest_results.txt",
+    "evidence/benchmark_transcript.txt",
+    "evidence/benchmark_results.json",
+    "evidence/figures/architecture_diagram.png",
+    "evidence/figures/scheduling_comparison.png",
+    "evidence/figures/concurrency_scaling.png",
+]
+
+
+def main() -> None:
+    missing = [rel for rel in INCLUDE_FILES if not (ROOT / rel).exists()]
+    if missing:
+        raise FileNotFoundError(f"Missing required submission files: {missing}")
+
+    with zipfile.ZipFile(OUT_ZIP, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for rel in INCLUDE_FILES:
+            zf.write(ROOT / rel, arcname=f"411221337_Final_Project/{rel}")
+
+    print(f"Created {OUT_ZIP} ({OUT_ZIP.stat().st_size} bytes)")
+
+
+if __name__ == "__main__":
+    main()

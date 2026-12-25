@@ -1,0 +1,159 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=24mm,headheight=14pt]{geometry}
+\usepackage{graphicx,booktabs,tabularx,array,amsmath,xcolor,fancyhdr,caption,hyperref,listings,enumitem}
+\graphicspath{{assets/}{evidence/figures/}}
+\definecolor{ndhugreen}{HTML}{195B43}
+\definecolor{ink}{HTML}{1C2B39}
+\hypersetup{colorlinks=true,linkcolor=ndhugreen,urlcolor=ndhugreen,pdftitle={NeuroRoute: Distributed Systems Final Project},pdfauthor={Ayanda Sibusiso Dlamini}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{ink}Distributed Systems | Final Project}
+\fancyhead[R]{\small\color{ink}NDHU}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\emergencystretch=2em
+\captionsetup{font=small,labelfont=bf}
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,frame=single,rulecolor=\color{gray!35},backgroundcolor=\color{gray!5},columns=fullflexible}
+\newcommand{\file}[1]{\texttt{#1}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\begin{document}
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+\centering
+\vspace*{11mm}
+\includegraphics[width=40mm]{ndhu_logo.png}\par
+\vspace{13mm}
+{\Large\bfseries National Dong Hwa University\par}
+\vspace{3mm}
+{\large Distributed Systems (CSIE52400/CSIEM0140)\par}
+\vspace{22mm}
+{\color{ndhugreen}\rule{\textwidth}{1.2pt}\par}
+\vspace{9mm}
+{\Huge\bfseries Final Term Project\par}
+\vspace{3mm}
+{\LARGE NeuroRoute: AI-Driven Smart Load Balancer \& Distributed Telemetry Control Plane\par}
+\vspace{9mm}
+{\color{ndhugreen}\rule{\textwidth}{1.2pt}\par}
+\vspace{18mm}
+\begin{tabular}{rl}
+\textbf{Student:} & Ayanda Sibusiso Dlamini\\[3mm]
+\textbf{Student ID:} & 411221337\\[3mm]
+\textbf{Course:} & Distributed Systems\\[3mm]
+\textbf{Report date:} & 26 December 2026
+\end{tabular}
+\vfill
+{\small Containerized multi-node source code, automated tests, live benchmark results, and demo guide accompany this report.\par}
+\end{titlepage}
+\hypersetup{pageanchor=true}
+\pagenumbering{arabic}
+
+\begin{abstract}
+This report presents \textbf{NeuroRoute}, a containerized distributed AI inference and smart-scheduling platform built for the Distributed Systems Term Project. NeuroRoute coordinates six independent Docker containers---an Auth/Consent Gateway with an embedded Layer-7 SmartRouter, a Redis telemetry store, and four heterogeneous AI worker nodes running a \code{scikit-learn} TF-IDF + Logistic Regression text classifier. Unlike static Round-Robin load balancing, NeuroRoute uses an online Upper Confidence Bound (\code{UCB1}) Contextual Bandit combined with Exponentially Weighted Moving Average (\code{EWMA}) latency estimation to route jobs toward fast, uncongested nodes. Distributed events are causally ordered with Lamport logical clocks, worker failures trigger automatic circuit-breaker failover, and user privacy is enforced via PBKDF2-HMAC-SHA256 authentication, explicit consent verification, SHA-256 payload minimization, and per-user data isolation. Live Docker experiments demonstrate a \textbf{2.68$\times$ reduction in average latency} (23.91\,ms vs.\ 64.06\,ms), \textbf{4.90$\times$ lower p95 tail latency} (31.26\,ms vs.\ 153.04\,ms) compared to Round-Robin, \textbf{3.49$\times$ throughput scaling} from 1 to 8 concurrent clients, and \textbf{100\% job completion} during live container termination.
+\end{abstract}
+\tableofcontents
+\newpage
+
+\section{Introduction and Project Objectives}
+Modern distributed AI services frequently suffer from heterogeneous worker speeds, transient node failures, and privacy risks when handling user-submitted payloads. Static load-balancing policies such as Round-Robin treat slow or overloaded nodes identically to fast nodes, inflating tail latency.
+
+\textbf{NeuroRoute} addresses these challenges in direct alignment with the Term Project Guide:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Multi-entity network coordination:} Six independent Docker containers communicate over a virtual bridge network using REST/JSON and Redis telemetry.
+  \item \textbf{Dual AI integration:} AI powers both the \emph{infrastructure} (online \code{UCB1} smart scheduling) and the \emph{application workload} (multi-domain text classification).
+  \item \textbf{Identity, consent, and privacy:} Users must register, authenticate with salted PBKDF2 passwords and HMAC tokens, and explicitly grant consent before jobs are processed or stored.
+\end{enumerate}
+
+\section{System Architecture}
+Figure~\ref{fig:arch} illustrates the 6-container Docker Compose topology. Clients interact solely with the \code{gateway} container (\code{127.0.0.1:8000}), which authenticates requests, verifies consent, and delegates routing to \code{SmartRouter}. Four heterogeneous worker containers (\code{worker-1..4}) run \code{TextClassificationEngine} with distinct processing profiles (10\,ms, 40\,ms, 140\,ms, and 15\,ms base latency) and publish periodic heartbeats to \code{redis}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{architecture_diagram.png}
+\caption{NeuroRoute 6-container Docker Compose distributed architecture.}
+\label{fig:arch}
+\end{figure}
+
+\section{Distributed Algorithms and Security Design}
+\subsection{AI Smart Scheduling (\code{UCB1} + \code{EWMA})}
+\code{SmartRouter} (\file{src/router/scheduler.py}) supports \code{round\_robin}, \code{least\_connections}, and \code{ucb1}. For each completed request with observed latency $L_i$ (ms), the router updates the worker's EWMA latency and computes a speed reward $r_i = \frac{1000}{L_i + 5}$. After exploring each healthy worker once, \code{ucb1} selects the worker maximizing:
+\[
+\text{Score}(w) = \bar{r}_w + c \sqrt{\frac{\ln N}{n_w}} - \alpha \cdot \text{active\_connections}_w
+\]
+where $\bar{r}_w$ is mean reward, $n_w$ is pull count, $N$ is total pulls, $c=12.0$, and $\alpha=8.0$.
+
+\subsection{Fault Tolerance and Lamport Logical Clocks}
+If a worker request fails or times out, \code{SmartRouter} immediately opens that worker's circuit breaker for an 8\,s cooldown, logs a \code{WORKER\_FAILOVER} event, and retries the job on the next healthy worker without returning an error to the client. All gateway, router, and worker messages attach and merge timestamps via \code{LamportClock} ($C \leftarrow \max(C_{\text{local}}, C_{\text{remote}}) + 1$).
+
+\subsection{Authentication, Consent, and Privacy Protection}
+\code{AuthConsentStore} (\file{src/common/security.py}) hashes passwords with 120,000-iteration PBKDF2-HMAC-SHA256 and issues HMAC-SHA256 bearer tokens. Requests without valid consent return HTTP \code{403}. To uphold data minimization, raw input text is hashed with SHA-256 rather than stored in plaintext, cross-user job queries return HTTP \code{403}, and revoking consent immediately purges the user's stored job history.
+
+\section{Experimental Results (Live 6-Container Cluster)}
+All benchmarks were executed against the running Docker Compose cluster using \file{experiments/run\_benchmarks.py}, alongside 7 automated \code{pytest} unit/integration tests (\file{tests/}, all 7 passing in 12.37\,s).
+
+\subsection{Experiment 1: Scheduling Strategy Comparison}
+Forty inference requests at concurrency 4 were executed under each strategy across the four heterogeneous workers:
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l r r r X}
+\toprule
+\textbf{Strategy} & \textbf{Avg (ms)} & \textbf{P95 (ms)} & \textbf{Throughput} & \textbf{Worker Distribution} \\
+\midrule
+Round Robin & 64.06 & 153.04 & 8.26 req/s & \code{w1:10, w2:10, w3:10, w4:10} \\
+Least Connections & 30.65 & 49.26 & 7.59 req/s & \code{w1:23, w4:14, w2:2, w3:1} \\
+\textbf{AI UCB1 Bandit} & \textbf{23.91} & \textbf{31.26} & \textbf{8.60 req/s} & \code{w1:30, w4:10} (avoids slow \code{w3}) \\
+\bottomrule
+\end{tabularx}
+\caption{Measured scheduling performance across heterogeneous Docker workers.}
+\label{tab:sched}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{scheduling_comparison.png}
+\caption{Latency and throughput comparison across Round-Robin, Least-Connections, and AI UCB1.}
+\label{fig:sched}
+\end{figure}
+
+\subsection{Experiment 2: Concurrency Scaling}
+Using \code{ucb1}, throughput scaled from \textbf{2.99 req/s} (1 client, 10.720\,s for 32 requests) to \textbf{5.04 req/s} (2 clients), \textbf{7.85 req/s} (4 clients), and \textbf{10.44 req/s} (8 clients, 3.065\,s)---a \textbf{3.49$\times$ speedup} (Figure~\ref{fig:conc}).
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{concurrency_scaling.png}
+\caption{NeuroRoute throughput and average latency from 1 to 8 concurrent clients.}
+\label{fig:conc}
+\end{figure}
+
+\subsection{Experiment 3 \& 4: Live Failover and Security/Consent Verification}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Container Failure Recovery:} Stopping \code{neuroroute-worker-1} via \code{docker stop} mid-run triggered 1 circuit-breaker failover; all \textbf{12/12} submitted requests succeeded seamlessly via \code{worker-4}.
+  \item \textbf{Security \& Consent:} Unauthenticated requests returned HTTP \code{401}; authenticated requests without consent returned HTTP \code{403}; consented requests returned HTTP \code{200}; cross-user job lookups returned HTTP \code{403}.
+\end{itemize}
+
+\section{Course \& Term Project Guide Compliance}
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Requirement} & \textbf{Status} & \textbf{Verification} \\
+\midrule
+Multi-entity network coordination & Met & 6 Docker containers (\code{gateway}, \code{redis}, \code{worker-1..4}) \\
+AI integration & Met & \code{UCB1} smart scheduler + \code{scikit-learn} text classifier \\
+User registration \& Auth & Met & PBKDF2-SHA256 + HMAC tokens (\code{401} on invalid auth) \\
+User consent \& privacy protection & Met & Explicit consent gate (\code{403}), SHA-256 hashing, purge on revoke \\
+Test cases \& results & Met & 7/7 \code{pytest} passed + live Docker benchmarks \\
+\bottomrule
+\end{tabularx}
+\caption{Term Project Guide compliance summary.}
+\end{table}
+
+\section{Conclusion}
+\textbf{NeuroRoute} demonstrates how machine learning (\code{UCB1} contextual bandits) can directly optimize distributed systems infrastructure while upholding fault tolerance, causal event ordering, and strict user-consent privacy guarantees inside a reproducible Docker Compose environment.
+
+\end{document}

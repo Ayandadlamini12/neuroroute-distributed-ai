@@ -1,0 +1,33 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "NeuroRoute: Docker Compose Up (Build & Start)",
+      "type": "shell",
+      "command": "docker compose up --build -d",
+      "problemMatcher": []
+    },
+    {
+      "label": "NeuroRoute: Docker Compose Down",
+      "type": "shell",
+      "command": "docker compose down",
+      "problemMatcher": []
+    },
+    {
+      "label": "NeuroRoute: Run pytest suite",
+      "type": "shell",
+      "command": "python -m pytest -v",
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "NeuroRoute: Run Benchmark Experiments",
+      "type": "shell",
+      "command": "python experiments/run_benchmarks.py",
+      "problemMatcher": []
+    }
+  ]
+}

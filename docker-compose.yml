@@ -1,0 +1,90 @@
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: neuroroute-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  worker-1:
+    build: .
+    container_name: neuroroute-worker-1
+    command: uvicorn src.worker.app:app --host 0.0.0.0 --port 8001
+    environment:
+      - WORKER_ID=worker-1
+      - BASE_DELAY_MS=10
+      - REDIS_URL=redis://redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
+    expose:
+      - "8001"
+
+  worker-2:
+    build: .
+    container_name: neuroroute-worker-2
+    command: uvicorn src.worker.app:app --host 0.0.0.0 --port 8002
+    environment:
+      - WORKER_ID=worker-2
+      - BASE_DELAY_MS=40
+      - REDIS_URL=redis://redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
+    expose:
+      - "8002"
+
+  worker-3:
+    build: .
+    container_name: neuroroute-worker-3
+    command: uvicorn src.worker.app:app --host 0.0.0.0 --port 8003
+    environment:
+      - WORKER_ID=worker-3
+      - BASE_DELAY_MS=140
+      - REDIS_URL=redis://redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
+    expose:
+      - "8003"
+
+  worker-4:
+    build: .
+    container_name: neuroroute-worker-4
+    command: uvicorn src.worker.app:app --host 0.0.0.0 --port 8004
+    environment:
+      - WORKER_ID=worker-4
+      - BASE_DELAY_MS=15
+      - REDIS_URL=redis://redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
+    expose:
+      - "8004"
+
+  gateway:
+    build: .
+    container_name: neuroroute-gateway
+    command: uvicorn src.gateway.app:app --host 0.0.0.0 --port 8000
+    environment:
+      - AUTH_SECRET=neuroroute-course-secret-2026
+      - REDIS_URL=redis://redis:6379/0
+      - DB_PATH=/app/data/neuroroute.db
+      - WORKER_URLS=worker-1=http://worker-1:8001,worker-2=http://worker-2:8002,worker-3=http://worker-3:8003,worker-4=http://worker-4:8004
+    volumes:
+      - gateway_data:/app/data
+    ports:
+      - "8000:8000"
+    depends_on:
+      - redis
+      - worker-1
+      - worker-2
+      - worker-3
+      - worker-4
+
+volumes:
+  gateway_data:

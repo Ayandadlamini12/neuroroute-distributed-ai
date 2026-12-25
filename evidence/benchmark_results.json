@@ -1,0 +1,85 @@
+{
+  "scheduling": {
+    "round_robin": {
+      "requests": 40,
+      "elapsed_sec": 4.845,
+      "throughput_rps": 8.26,
+      "avg_latency_ms": 64.06,
+      "p95_latency_ms": 153.04,
+      "worker_distribution": {
+        "worker-2": 10,
+        "worker-4": 10,
+        "worker-3": 10,
+        "worker-1": 10
+      }
+    },
+    "least_connections": {
+      "requests": 40,
+      "elapsed_sec": 5.269,
+      "throughput_rps": 7.59,
+      "avg_latency_ms": 30.65,
+      "p95_latency_ms": 49.26,
+      "worker_distribution": {
+        "worker-2": 2,
+        "worker-4": 14,
+        "worker-1": 23,
+        "worker-3": 1
+      }
+    },
+    "ucb1": {
+      "requests": 40,
+      "elapsed_sec": 4.654,
+      "throughput_rps": 8.6,
+      "avg_latency_ms": 23.91,
+      "p95_latency_ms": 31.26,
+      "worker_distribution": {
+        "worker-1": 30,
+        "worker-4": 10
+      }
+    }
+  },
+  "concurrency": {
+    "1": {
+      "concurrency": 1,
+      "requests": 32,
+      "elapsed_sec": 10.72,
+      "throughput_rps": 2.99,
+      "avg_latency_ms": 20.78
+    },
+    "2": {
+      "concurrency": 2,
+      "requests": 32,
+      "elapsed_sec": 6.352,
+      "throughput_rps": 5.04,
+      "avg_latency_ms": 25.22
+    },
+    "4": {
+      "concurrency": 4,
+      "requests": 32,
+      "elapsed_sec": 4.078,
+      "throughput_rps": 7.85,
+      "avg_latency_ms": 24.9
+    },
+    "8": {
+      "concurrency": 8,
+      "requests": 32,
+      "elapsed_sec": 3.065,
+      "throughput_rps": 10.44,
+      "avg_latency_ms": 32.35
+    }
+  },
+  "failover": {
+    "submitted": 12,
+    "succeeded": 12,
+    "failovers_triggered": 1,
+    "workers_used_during_outage": {
+      "worker-4": 12
+    }
+  },
+  "security_and_consent": {
+    "unauthenticated_status": 401,
+    "no_consent_status": 403,
+    "authorized_status": 200,
+    "cross_user_access_status": 403
+  }
+}

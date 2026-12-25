@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeuroRoute — AI Smart Load Balancer & Telemetry</title>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --muted:#94a3b8; --text:#f8fafc; --accent:#10b981; --warn:#f59e0b; --err:#ef4444; --border:#334155; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+    .wrap { max-width: 1180px; margin: 0 auto; }
+    h1 { margin: 0 0 4px; font-size: 1.6rem; color: var(--accent); }
+    .sub { color: var(--muted); margin-bottom: 18px; font-size: 0.92rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 16px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+    .card h2 { margin: 0 0 12px; font-size: 1.05rem; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin: 8px 0 4px; }
+    input, select, textarea { width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); background: #0f172a; color: var(--text); }
+    button { background: var(--accent); color: #052e16; font-weight: 600; border: 0; border-radius: 6px; padding: 8px 14px; cursor: pointer; margin-top: 10px; }
+    button.sec { background: #334155; color: var(--text); }
+    button.danger { background: var(--err); color: white; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.76rem; font-weight: 600; }
+    .ok { background: #064e3b; color: #6ee7b7; }
+    .bad { background: #7f1d1d; color: #fca5a5; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    .msg { margin-top: 8px; font-size: 0.85rem; color: #a7f3d0; min-height: 1.2em; }
+    .msg.err { color: #fca5a5; }
+    .checkline { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 0.85rem; color: var(--text); }
+    .checkline input { width: auto; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>NeuroRoute Control Plane</h1>
+  <div class="sub">AI-Driven Layer-7 Smart Load Balancer (UCB1 Bandit + EWMA Latency) &bull; Lamport Clocks &bull; Auth & Consent</div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>1. Identity, Authentication & Consent</h2>
+      <div id="authStatus" class="msg">Not signed in.</div>
+      <label>Username</label>
+      <input id="username" placeholder="e.g. ayanda" />
+      <label>Password (min 6 chars)</label>
+      <input id="password" type="password" placeholder="••••••" />
+      <div class="checkline">
+        <input id="consentCheck" type="checkbox" checked />
+        <span>I consent to privacy-protected AI processing (raw text hashed via SHA-256).</span>
+      </div>
+      <div class="row">
+        <button onclick="registerUser()">Register</button>
+        <button class="sec" onclick="loginUser()">Login</button>
+        <button class="sec" onclick="toggleConsent(true)">Grant Consent</button>
+        <button class="danger" onclick="toggleConsent(false)">Revoke & Purge</button>
+      </div>
+      <div id="authMsg" class="msg"></div>
+    </div>
+
+    <div class="card">
+      <h2>2. Submit AI Inference Job</h2>
+      <label>Routing Strategy</label>
+      <select id="strategy">
+        <option value="ucb1">AI Smart Router (UCB1 Bandit + EWMA)</option>
+        <option value="least_connections">Least Connections</option>
+        <option value="round_robin">Round Robin</option>
+      </select>
+      <label>Input Text</label>
+      <textarea id="jobText" rows="3">worker heartbeat missed and server cpu spike detected</textarea>
+      <div class="row">
+        <button onclick="submitJob()">Run Single Job</button>
+        <button class="sec" onclick="submitBatch()">Run 10-Job Batch</button>
+      </div>
+      <div id="jobMsg" class="msg"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px;">
+    <div class="row" style="justify-content:space-between;">
+      <h2 style="border:0;margin:0;padding:0;">3. Live Distributed Worker Telemetry</h2>
+      <div class="row">
+        <span id="clockBadge" class="pill ok">Lamport: 0</span>
+        <span id="failoverBadge" class="pill ok">Failovers: 0</span>
+        <button class="sec" style="margin:0;padding:4px 10px;" onclick="probeWorkers()">Probe Health</button>
+      </div>
+    </div>
+    <table style="margin-top:10px;">
+      <thead>
+        <tr><th>Worker</th><th>Status</th><th>Active</th><th>EWMA (ms)</th><th>Requests</th><th>Failures</th><th>UCB Pulls</th><th>Avg Reward</th></tr>
+      </thead>
+      <tbody id="workersBody"></tbody>
+    </table>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>4. Your Isolated Job History</h2>
+      <table>
+        <thead><tr><th>Job ID</th><th>Strategy</th><th>Worker</th><th>Label</th><th>Latency</th><th>Lamport</th></tr></thead>
+        <tbody id="jobsBody"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h2>5. Recent Control-Plane Events</h2>
+      <table>
+        <thead><tr><th>Lamport</th><th>Event</th><th>Worker</th><th>Details</th></tr></thead>
+        <tbody id="eventsBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+let token = "";
+let currentUser = "";
+
+function setMsg(id, text, isErr=false) {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.className = isErr ? "msg err" : "msg";
+}
+
+async function api(path, method="GET", body=null) {
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers["Authorization"] = "Bearer " + token;
+  const res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : null });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || "Request failed");
+  return data;
+}
+
+async function registerUser() {
+  try {
+    const data = await api("/api/register", "POST", {
+      username: document.getElementById("username").value,
+      password: document.getElementById("password").value,
+      consent_granted: document.getElementById("consentCheck").checked
+    });
+    token = data.token; currentUser = data.username;
+    document.getElementById("authStatus").textContent = `Signed in as ${currentUser} (consent=${data.consent_granted})`;
+    setMsg("authMsg", "Registered and signed in.");
+    refreshJobs();
+  } catch (e) { setMsg("authMsg", e.message, true); }
+}
+
+async function loginUser() {
+  try {
+    const data = await api("/api/login", "POST", {
+      username: document.getElementById("username").value,
+      password: document.getElementById("password").value
+    });
+    token = data.token; currentUser = data.username;
+    document.getElementById("authStatus").textContent = `Signed in as ${currentUser} (consent=${data.consent_granted})`;
+    setMsg("authMsg", "Logged in.");
+    refreshJobs();
+  } catch (e) { setMsg("authMsg", e.message, true); }
+}
+
+async function toggleConsent(granted) {
+  try {
+    const data = await api("/api/consent", "POST", { granted });
+    document.getElementById("authStatus").textContent = `Signed in as ${currentUser} (consent=${data.consent_granted})`;
+    setMsg("authMsg", granted ? "Consent granted." : "Consent revoked and personal job history purged.");
+    refreshJobs();
+  } catch (e) { setMsg("authMsg", e.message, true); }
+}
+
+async function submitJob() {
+  try {
+    const data = await api("/api/predict", "POST", {
+      text: document.getElementById("jobText").value,
+      strategy: document.getElementById("strategy").value
+    });
+    setMsg("jobMsg", `Routed to ${data.worker_id} -> ${data.predicted_label} (${data.latency_ms} ms, L=${data.lamport_ts})`);
+    refreshJobs(); refreshTelemetry();
+  } catch (e) { setMsg("jobMsg", e.message, true); }
+}
+
+async function submitBatch() {
+  const samples = [
+    "server cpu spike high latency timeout detected on node",
+    "unauthorized login attempt blocked invalid bearer token",
+    "quarterly revenue growth exceeded forecast by 12 percent",
+    "patient heart rate variability normal resting baseline",
+    "database connection pool exhausted retry failed"
+  ];
+  const strategy = document.getElementById("strategy").value;
+  let ok = 0;
+  for (let i = 0; i < 10; i++) {
+    try {
+      await api("/api/predict", "POST", { text: samples[i % samples.length], strategy });
+      ok++;
+    } catch (e) {
+      setMsg("jobMsg", `Batch stopped at ${ok}/10: ${e.message}`, true);
+      break;
+    }
+  }
+  if (ok === 10) setMsg("jobMsg", `Batch 10/10 completed using ${strategy}.`);
+  refreshJobs(); refreshTelemetry();
+}
+
+async function probeWorkers() {
+  await api("/api/telemetry/probe", "POST");
+  refreshTelemetry();
+}
+
+async function refreshJobs() {
+  if (!token) { document.getElementById("jobsBody").innerHTML = ""; return; }
+  try {
+    const data = await api("/api/jobs");
+    document.getElementById("jobsBody").innerHTML = data.jobs.slice(0, 12).map(j =>
+      `<tr><td>${j.job_id}</td><td>${j.strategy}</td><td>${j.worker_id}</td><td>${j.predicted_label}</td><td>${j.latency_ms}ms</td><td>${j.lamport_ts}</td></tr>`
+    ).join("");
+  } catch {}
+}
+
+async function refreshTelemetry() {
+  try {
+    const t = await api("/api/telemetry");
+    document.getElementById("clockBadge").textContent = `Lamport: ${t.lamport_ts}`;
+    document.getElementById("failoverBadge").textContent = `Failovers: ${t.failover_count}`;
+    document.getElementById("workersBody").innerHTML = t.workers.map(w => `
+      <tr>
+        <td><b>${w.worker_id}</b></td>
+        <td><span class="pill ${w.healthy ? 'ok' : 'bad'}">${w.healthy ? 'HEALTHY' : 'DOWN'}</span></td>
+        <td>${w.active_connections}</td>
+        <td>${w.ewma_latency_ms}</td>
+        <td>${w.total_requests}</td>
+        <td>${w.total_failures}</td>
+        <td>${w.ucb_pulls}</td>
+        <td>${w.avg_reward}</td>
+      </tr>
+    `).join("");
+    document.getElementById("eventsBody").innerHTML = t.recent_events.slice(0, 10).map(ev =>
+      `<tr><td>${ev.lamport_ts}</td><td>${ev.event_type}</td><td>${ev.worker_id || ev.failed_worker || '-'}</td><td>${ev.latency_ms ? ev.latency_ms + 'ms' : (ev.reason || '')}</td></tr>`
+    ).join("");
+  } catch {}
+}
+
+refreshTelemetry();
+setInterval(refreshTelemetry, 2000);
+</script>
+</body>
+</html>

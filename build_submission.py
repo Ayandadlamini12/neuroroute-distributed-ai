@@ -11,6 +11,8 @@ OUT_ZIP = ROOT / "411221337_Final_Project.zip"
 INCLUDE_FILES = [
     "README.md",
     "DEMO_GUIDE.md",
+    "SPEAKER_NOTES.md",
+    "NeuroRoute_Demo_Presentation.pptx",
     "requirements.txt",
     "pytest.ini",
     "Dockerfile",

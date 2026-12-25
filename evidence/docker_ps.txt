@@ -1,0 +1,7 @@
+﻿NAME                  IMAGE                   COMMAND                  SERVICE    CREATED          STATUS                    PORTS
+neuroroute-gateway    finalproject-gateway    "uvicorn src.gateway…"   gateway    45 minutes ago   Up 45 minutes             0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp
+neuroroute-redis      redis:7-alpine          "docker-entrypoint.s…"   redis      47 minutes ago   Up 46 minutes (healthy)   0.0.0.0:6379->6379/tcp, [::]:6379->6379/tcp
+neuroroute-worker-1   finalproject-worker-1   "uvicorn src.worker.…"   worker-1   45 minutes ago   Up 7 minutes              8001/tcp
+neuroroute-worker-2   finalproject-worker-2   "uvicorn src.worker.…"   worker-2   45 minutes ago   Up 45 minutes             8002/tcp
+neuroroute-worker-3   finalproject-worker-3   "uvicorn src.worker.…"   worker-3   45 minutes ago   Up 45 minutes             8003/tcp
+neuroroute-worker-4   finalproject-worker-4   "uvicorn src.worker.…"   worker-4   45 minutes ago   Up 45 minutes             8004/tcp

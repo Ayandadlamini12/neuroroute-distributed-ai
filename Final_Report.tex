@@ -3,7 +3,7 @@
 \usepackage{lmodern}
 \usepackage[margin=24mm,headheight=14pt]{geometry}
 \usepackage{graphicx,booktabs,tabularx,array,amsmath,xcolor,fancyhdr,caption,hyperref,listings,enumitem}
-\graphicspath{{assets/}{evidence/figures/}}
+\graphicspath{{assets/}{evidence/figures/}{evidence/screenshots/}}
 \definecolor{ndhugreen}{HTML}{195B43}
 \definecolor{ink}{HTML}{1C2B39}
 \hypersetup{colorlinks=true,linkcolor=ndhugreen,urlcolor=ndhugreen,pdftitle={NeuroRoute: Distributed Systems Final Project},pdfauthor={Ayanda Sibusiso Dlamini}}
@@ -134,6 +134,74 @@ Using \code{ucb1}, throughput scaled from \textbf{2.99 req/s} (1 client, 10.720\
   \item \textbf{Container Failure Recovery:} Stopping \code{neuroroute-worker-1} via \code{docker stop} mid-run triggered 1 circuit-breaker failover; all \textbf{12/12} submitted requests succeeded seamlessly via \code{worker-4}.
   \item \textbf{Security \& Consent:} Unauthenticated requests returned HTTP \code{401}; authenticated requests without consent returned HTTP \code{403}; consented requests returned HTTP \code{200}; cross-user job lookups returned HTTP \code{403}.
 \end{itemize}
+
+\section{Graphical Control-Plane Walkthrough}
+To provide end-to-end visual verification of the live web dashboard (\code{http://127.0.0.1:8000}), an automated Playwright script (\file{experiments/graphical\_demo.py}) exercised all authentication, consent, scheduling, failover, and recovery workflows against the 6-container Docker Compose cluster and captured eight full-page screenshots.
+
+\subsection{Cluster Health, Authentication, and Consent Gating}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{01_initial_cluster_health.png}
+\caption{Initial control-plane state showing all four Docker workers (\code{worker-1..4}) reporting \code{HEALTHY} status and live Lamport clock synchronization.}
+\label{fig:ui1}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{02_invalid_login_rejected.png}
+\caption{Authentication enforcement: an invalid login attempt is rejected with HTTP \code{401} (\emph{Invalid username or password}) before any job can be submitted.}
+\label{fig:ui2}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{03_consent_blocked.png}
+\caption{Consent enforcement: a newly registered user who declines data-processing consent (\code{consent=false}) is blocked with HTTP \code{403} upon attempting to submit an inference job.}
+\label{fig:ui3}
+\end{figure}
+
+Figures~\ref{fig:ui1}--\ref{fig:ui3} verify the initial distributed cluster state and the Term Project Guide's identity and consent gates. Before serving AI predictions, the gateway enforces both valid PBKDF2-backed credentials and explicit opt-in consent.
+
+\subsection{Interactive Scheduling Comparison in the Live UI}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{04_round_robin_batch.png}
+\caption{Round-Robin batch execution (10/10 jobs): traffic is distributed uniformly across all workers, including the slow 140\,ms \code{worker-3}, which elevates job latencies.}
+\label{fig:ui4}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{05_least_connections_batch.png}
+\caption{Least-Connections batch execution (10/10 jobs): requests begin favoring faster nodes as slow workers remain occupied longer.}
+\label{fig:ui5}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{06_ucb1_smart_routing.png}
+\caption{AI Smart Router (\code{UCB1} Bandit + \code{EWMA}) batch execution (10/10 jobs): the router concentrates requests onto fast nodes (\code{worker-1}, \code{worker-4}), achieving higher average reward and consistently low latency in the isolated job history table.}
+\label{fig:ui6}
+\end{figure}
+
+Figures~\ref{fig:ui4}--\ref{fig:ui6} demonstrate how the live telemetry table updates in real time across the three scheduling policies. Under \code{ucb1}, the \code{UCB Pulls} and \code{Avg Reward} columns visibly reflect online learning: fast workers accumulate higher rewards and receive the majority of incoming inference jobs.
+
+\subsection{Live Worker Failure, Recovery, and Consent Revocation}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{07_worker_failover.png}
+\caption{Live fault tolerance: after stopping container \code{neuroroute-worker-1}, the telemetry table marks \code{worker-1} as \code{DOWN}, and all 10/10 jobs in the batch still complete via healthy fallback workers.}
+\label{fig:ui7}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{08_recovery_and_consent_purge.png}
+\caption{Cluster recovery and privacy purge: restarting \code{neuroroute-worker-1} restores \code{HEALTHY} status, and clicking \emph{Revoke \& Purge} immediately deletes the user's stored job history from SQLite.}
+\label{fig:ui8}
+\end{figure}
+
+Finally, Figures~\ref{fig:ui7} and \ref{fig:ui8} confirm both resilience and data minimization: container termination is detected and masked from end users without dropping jobs, and revoking consent immediately erases all user-linked job records.
 
 \section{Course \& Term Project Guide Compliance}
 \begin{table}[htbp]

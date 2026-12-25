@@ -42,11 +42,14 @@ INCLUDE_FILES = [
     "evidence/figures/architecture_diagram.png",
     "evidence/figures/scheduling_comparison.png",
     "evidence/figures/concurrency_scaling.png",
-    "evidence/screenshots/01_consent_blocked.png",
-    "evidence/screenshots/02_round_robin_batch.png",
-    "evidence/screenshots/03_ucb1_smart_routing.png",
-    "evidence/screenshots/04_worker_failover.png",
-    "evidence/screenshots/05_consent_revoked_purged.png",
+    "evidence/screenshots/01_initial_cluster_health.png",
+    "evidence/screenshots/02_invalid_login_rejected.png",
+    "evidence/screenshots/03_consent_blocked.png",
+    "evidence/screenshots/04_round_robin_batch.png",
+    "evidence/screenshots/05_least_connections_batch.png",
+    "evidence/screenshots/06_ucb1_smart_routing.png",
+    "evidence/screenshots/07_worker_failover.png",
+    "evidence/screenshots/08_recovery_and_consent_purge.png",
 ]
 
 

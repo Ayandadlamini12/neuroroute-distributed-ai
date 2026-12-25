@@ -10,7 +10,7 @@ from pptx.enum.text import PP_ALIGN
 from pptx.util import Inches, Pt
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT_PPTX = ROOT / "NeuroRoute_Demo_Presentation.pptx"
+OUT_PPTX = ROOT / "NeuroRoute_Demo_Presentation_v2.pptx"
 OUT_NOTES = ROOT / "SPEAKER_NOTES.md"
 ANN_DIR = ROOT / "evidence" / "annotated"
 ANN_DIR.mkdir(parents=True, exist_ok=True)
@@ -138,6 +138,50 @@ def _set_notes(slide, notes_text: str) -> None:
     slide.notes_slide.notes_text_frame.text = notes_text.strip()
 
 
+def _add_cover_slide(prs: Presentation, blank_layout, notes: str) -> None:
+    slide = prs.slides.add_slide(blank_layout)
+    _style_slide_bg(slide)
+
+    logo = ROOT / "assets" / "ndhu_logo.png"
+    if logo.exists():
+        _add_image_fit(slide, logo, 5.75, 0.45, 1.8, 1.55)
+
+    tb = slide.shapes.add_textbox(Inches(0.8), Inches(2.15), Inches(11.7), Inches(3.2))
+    tf = tb.text_frame
+    tf.word_wrap = True
+
+    p0 = tf.paragraphs[0]
+    p0.text = "NATIONAL DONG HWA UNIVERSITY  |  CSIE52400 / CSIEM0140 DISTRIBUTED SYSTEMS"
+    p0.alignment = PP_ALIGN.CENTER
+    p0.font.size = Pt(13)
+    p0.font.bold = True
+    p0.font.color.rgb = TEXT_MUTED
+    p0.space_after = Pt(16)
+
+    p1 = tf.add_paragraph()
+    p1.text = "NeuroRoute"
+    p1.alignment = PP_ALIGN.CENTER
+    p1.font.size = Pt(46)
+    p1.font.bold = True
+    p1.font.color.rgb = ACCENT
+    p1.space_after = Pt(8)
+
+    p2 = tf.add_paragraph()
+    p2.text = "AI-Driven Smart Load Balancer & Distributed Telemetry Control Plane"
+    p2.alignment = PP_ALIGN.CENTER
+    p2.font.size = Pt(22)
+    p2.font.color.rgb = TEXT_LIGHT
+    p2.space_after = Pt(28)
+
+    p3 = tf.add_paragraph()
+    p3.text = "Ayanda Sibusiso Dlamini   |   Student ID: 411221337   |   26 December 2026"
+    p3.alignment = PP_ALIGN.CENTER
+    p3.font.size = Pt(16)
+    p3.font.color.rgb = TEXT_MUTED
+
+    _set_notes(slide, notes)
+
+
 def main() -> None:
     shots = ROOT / "evidence" / "screenshots"
 
@@ -199,7 +243,23 @@ def main() -> None:
 
     slides_spec = [
         {
-            "title": "NeuroRoute: AI-Driven Smart Load Balancer & Telemetry Control Plane",
+            "title": "Introduction to the Problem: Why Static Routing Fails",
+            "subtitle": "Heterogeneous workers, node crashes, and privacy risks in distributed AI",
+            "image": ROOT / "evidence" / "figures" / "problem_doodle_scenario.png",
+            "caption": "Scenario: Static Round-Robin hits slow (140 ms) & crashed workers; NeuroRoute's UCB1 + Circuit Breaker routes around them.",
+            "notes": (
+                "Let's start with the problem NeuroRoute solves. Look at the left side of this scenario diagram: "
+                "in a real distributed AI cluster, workers do not all have the same speed—some are fast, some are slow "
+                "due to CPU load, and some may crash. A traditional Round-Robin load balancer routes blindly 1-2-3-4. "
+                "So it keeps sending traffic to the slow 140-millisecond worker-3, inflating tail latency, and sends "
+                "requests to crashed nodes causing errors. "
+                "On the right, NeuroRoute places an authenticated, consent-enforcing gateway and an AI SmartRouter in front "
+                "of the cluster. Using UCB1 + EWMA, it learns which workers are fastest, avoids slow worker-3, and uses "
+                "a circuit breaker to fail over automatically when a worker crashes."
+            ),
+        },
+        {
+            "title": "Project Overview & Course Alignment",
             "subtitle": "Distributed Systems Final Term Project | Ayanda Sibusiso Dlamini (411221337) | NDHU",
             "bullets": [
                 "Problem: Static Round-Robin load balancers send requests blindly to slow or failing nodes.",
@@ -311,12 +371,20 @@ def main() -> None:
         },
     ]
 
+    cover_notes = (
+        "Hello everyone, my name is Ayanda Sibusiso Dlamini, student ID 411221337, from National Dong Hwa University. "
+        "This is my Distributed Systems Final Term Project presentation for NeuroRoute: an AI-Driven Smart Load Balancer "
+        "and Distributed Telemetry Control Plane."
+    )
+    _add_cover_slide(prs, blank, cover_notes)
+
     notes_md_lines = [
         "# NeuroRoute Demo Video Speaker Notes (<= 10 Minutes)\n",
         "Open `NeuroRoute_Demo_Presentation.pptx` in PowerPoint (Presenter View) and read through the slides below—no live clicking required.\n",
+        f"## Slide 1: Cover Page — NeuroRoute\n\n{cover_notes}\n",
     ]
 
-    for idx, spec in enumerate(slides_spec, start=1):
+    for idx, spec in enumerate(slides_spec, start=2):
         slide = prs.slides.add_slide(blank)
         _style_slide_bg(slide)
         _add_title_and_subtitle(slide, spec["title"], spec.get("subtitle", ""))

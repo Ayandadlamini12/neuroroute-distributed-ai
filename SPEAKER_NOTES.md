@@ -1,6 +1,6 @@
 # NeuroRoute Demo Video Speaker Notes (<= 10 Minutes)
 
-Open `NeuroRoute_Demo_Presentation.pptx` in PowerShell / PowerPoint (Presenter View) and read through the slides below—no live clicking required.
+Open `NeuroRoute_Demo_Presentation.pptx` in PowerPoint (Presenter View) and read through the slides below—no live clicking required.
 
 ## Slide 1: NeuroRoute: AI-Driven Smart Load Balancer & Telemetry Control Plane
 
@@ -16,19 +16,19 @@ This terminal capture shows the live Docker Compose environment running all six 
 
 ## Slide 4: Live UI Demo 1: Cluster Health & Authentication Gate
 
-Now let's walk through the live web dashboard captured by our automated Playwright demo. On the left, we see all four workers online and healthy, with the Lamport clock tracking control-plane events. On the right, we test identity verification required by the project guide: attempting to log in with invalid credentials is immediately rejected with HTTP 401 before any AI service is provided.
+Now let's walk through the live web dashboard captured by our automated Playwright demo. On the left, we see all four workers online and healthy, with the Lamport clock tracking control-plane events. On the right, look at the zoomed red callout: attempting to log in with invalid credentials is immediately rejected with HTTP 401 ('Invalid username or password') before any AI service is provided.
 
 ## Slide 5: Live UI Demo 2: Explicit User Consent Enforcement
 
-In this step, a new user registers without checking the consent box. When they try to submit an AI inference job, the gateway blocks the request with HTTP 403: 'Consent required'. Even after consent is granted, NeuroRoute protects personal data by hashing raw input payloads with SHA-256 instead of storing plaintext.
+In this step, a new user registers without checking the consent box. As shown in the zoomed yellow callout, when they try to submit an AI inference job, the gateway blocks the request with HTTP 403: 'Consent required'. Even after consent is granted, NeuroRoute protects personal data by hashing raw input payloads with SHA-256 instead of storing plaintext.
 
-## Slide 6: Live UI Demo 3: Round-Robin vs. Least-Connections vs. AI UCB1
+## Slide 6: Live UI Demo 3: Round-Robin vs. AI UCB1 Smart Routing
 
-Here we compare scheduling strategies directly in the live UI using 10-job batches. On the left, Round-Robin sends jobs blindly to every worker, including the slow 140-millisecond worker-3, which pushes job latency over 150 milliseconds. On the right, after switching to AI UCB1 Bandit + EWMA, look at the UCB Pulls and Avg Reward columns: the router learns that worker-1 and worker-4 have much higher rewards and routes the batch to them, keeping job latencies around 15 to 25 milliseconds.
+Here we compare scheduling strategies directly in the live UI using 10-job batches. On the left, look at the zoomed Round-Robin telemetry: it sends jobs blindly to every worker, including the slow 140-millisecond worker-3, pushing latencies up. On the right, look at the zoomed green UCB1 telemetry: the router learns that worker-1 and worker-4 have higher rewards and concentrates requests on them, keeping latencies consistently low.
 
 ## Slide 7: Live UI Demo 4: Container Failure & Consent Revocation
 
-Next, we demonstrate fault tolerance and privacy. On the left, we stopped the neuroroute-worker-1 container using docker stop. The dashboard marks worker-1 as DOWN in red, the circuit breaker trips, and all 10 out of 10 jobs in the batch still succeed via healthy fallback workers. On the right, worker-1 is restarted and returns to HEALTHY, and clicking 'Revoke & Purge' immediately erases the user's stored job history from SQLite.
+Next, we demonstrate fault tolerance and privacy. On the left, look at the zoomed red callout: we stopped neuroroute-worker-1 with docker stop, the dashboard marks worker-1 as DOWN, the circuit breaker trips, and all 10 out of 10 jobs still succeed via healthy fallback workers. On the right, look at the green callout: worker-1 is restarted and returns to HEALTHY, and clicking 'Revoke & Purge' immediately erases the user's stored job history from SQLite.
 
 ## Slide 8: Quantitative Benchmark Results (Live 6-Container Cluster)
 

@@ -1,8 +1,9 @@
-"""Build NeuroRoute_Demo_Presentation.pptx with embedded images and speaker notes."""
+"""Build NeuroRoute_Demo_Presentation.pptx with zoom-in crops, highlight callouts, and speaker notes."""
 
 from __future__ import annotations
 
 from pathlib import Path
+from PIL import Image, ImageDraw, ImageFont
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.text import PP_ALIGN
@@ -11,12 +12,78 @@ from pptx.util import Inches, Pt
 ROOT = Path(__file__).resolve().parent.parent
 OUT_PPTX = ROOT / "NeuroRoute_Demo_Presentation.pptx"
 OUT_NOTES = ROOT / "SPEAKER_NOTES.md"
+ANN_DIR = ROOT / "evidence" / "annotated"
+ANN_DIR.mkdir(parents=True, exist_ok=True)
 
 BG_DARK = RGBColor(15, 23, 42)
-CARD_DARK = RGBColor(30, 41, 59)
 ACCENT = RGBColor(16, 185, 129)
 TEXT_LIGHT = RGBColor(248, 250, 252)
 TEXT_MUTED = RGBColor(148, 163, 184)
+
+
+def _annotate_with_zoom(
+    src_path: Path,
+    out_name: str,
+    highlight_box: tuple[float, float, float, float],
+    zoom_crop_box: tuple[float, float, float, float],
+    label: str,
+    box_color: tuple[int, int, int] = (239, 68, 68),
+    zoom_corner: str = "bottom-right",
+) -> Path:
+    """Draw a highlight rectangle (normalized 0..1 coords) and paste a 1.8x zoomed inset."""
+    with Image.open(src_path).convert("RGB") as im:
+        w, h = im.size
+        hx1, hy1, hx2, hy2 = (
+            int(highlight_box[0] * w),
+            int(highlight_box[1] * h),
+            int(highlight_box[2] * w),
+            int(highlight_box[3] * h),
+        )
+        zx1, zy1, zx2, zy2 = (
+            int(zoom_crop_box[0] * w),
+            int(zoom_crop_box[1] * h),
+            int(zoom_crop_box[2] * w),
+            int(zoom_crop_box[3] * h),
+        )
+
+        # Create zoomed inset before drawing on original
+        crop = im.crop((zx1, zy1, zx2, zy2))
+        target_w = int(w * 0.56)
+        scale = target_w / max(1, crop.width)
+        target_h = int(crop.height * scale)
+        zoomed = crop.resize((target_w, target_h), Image.Resampling.LANCZOS)
+
+        draw = ImageDraw.Draw(im)
+        # Highlight box on main screenshot
+        for offset in range(5):
+            draw.rectangle([hx1 - offset, hy1 - offset, hx2 + offset, hy2 + offset], outline=box_color)
+
+        # Border around zoomed inset
+        pad = 6
+        bordered = Image.new("RGB", (target_w + 2 * pad, target_h + 2 * pad + 28), color=box_color)
+        bordered.paste(zoomed, (pad, pad + 28))
+        bdraw = ImageDraw.Draw(bordered)
+        try:
+            font = ImageFont.truetype("arialbd.ttf", 18)
+        except Exception:
+            font = ImageFont.load_default()
+        bdraw.text((10, 5), f"ZOOM: {label}", fill=(255, 255, 255), font=font)
+
+        margin = 24
+        if zoom_corner == "bottom-right":
+            px, py = w - bordered.width - margin, h - bordered.height - margin
+        elif zoom_corner == "top-right":
+            px, py = w - bordered.width - margin, margin
+        else:
+            px, py = margin, h - bordered.height - margin
+
+        im.paste(bordered, (px, py))
+        # Connector line from highlight center to inset
+        draw.line([(hx2, (hy1 + hy2) // 2), (px, py + bordered.height // 2)], fill=box_color, width=4)
+
+        out_path = ANN_DIR / out_name
+        im.save(out_path)
+        return out_path
 
 
 def _style_slide_bg(slide) -> None:
@@ -31,7 +98,7 @@ def _add_title_and_subtitle(slide, title: str, subtitle: str = "") -> None:
     tf.word_wrap = True
     p = tf.paragraphs[0]
     p.text = title
-    p.font.size = Pt(26)
+    p.font.size = Pt(25)
     p.font.bold = True
     p.font.color.rgb = ACCENT
     if subtitle:
@@ -41,7 +108,7 @@ def _add_title_and_subtitle(slide, title: str, subtitle: str = "") -> None:
         p2.font.color.rgb = TEXT_MUTED
 
 
-def _add_bullets(slide, items: list[str], left=0.6, top=1.4, width=12.1, height=5.5, font_size=18) -> None:
+def _add_bullets(slide, items: list[str], left=0.6, top=1.4, width=12.1, height=5.5, font_size=19) -> None:
     tb = slide.shapes.add_textbox(Inches(left), Inches(top), Inches(width), Inches(height))
     tf = tb.text_frame
     tf.word_wrap = True
@@ -54,8 +121,6 @@ def _add_bullets(slide, items: list[str], left=0.6, top=1.4, width=12.1, height=
 
 
 def _add_image_fit(slide, img_path: Path, left: float, top: float, max_w: float, max_h: float) -> None:
-    from PIL import Image
-
     with Image.open(img_path) as im:
         w_px, h_px = im.size
     aspect = w_px / h_px
@@ -74,6 +139,59 @@ def _set_notes(slide, notes_text: str) -> None:
 
 
 def main() -> None:
+    shots = ROOT / "evidence" / "screenshots"
+
+    # Generate zoomed & highlighted callout versions of the key UI screenshots
+    ann_login = _annotate_with_zoom(
+        shots / "02_invalid_login_rejected.png",
+        "02_login_zoom.png",
+        highlight_box=(0.06, 0.34, 0.49, 0.42),
+        zoom_crop_box=(0.05, 0.14, 0.50, 0.43),
+        label="HTTP 401 Invalid Credentials Blocked",
+        box_color=(239, 68, 68),
+    )
+    ann_consent = _annotate_with_zoom(
+        shots / "03_consent_blocked.png",
+        "03_consent_zoom.png",
+        highlight_box=(0.50, 0.34, 0.94, 0.42),
+        zoom_crop_box=(0.50, 0.14, 0.94, 0.43),
+        label="HTTP 403 Consent Required Gate",
+        box_color=(245, 158, 11),
+        zoom_corner="bottom-left",
+    )
+    ann_rr = _annotate_with_zoom(
+        shots / "04_round_robin_batch.png",
+        "04_rr_zoom.png",
+        highlight_box=(0.06, 0.44, 0.94, 0.66),
+        zoom_crop_box=(0.06, 0.43, 0.94, 0.66),
+        label="Round-Robin Hits Slow worker-3 (140ms)",
+        box_color=(245, 158, 11),
+    )
+    ann_ucb1 = _annotate_with_zoom(
+        shots / "06_ucb1_smart_routing.png",
+        "06_ucb1_zoom.png",
+        highlight_box=(0.06, 0.44, 0.94, 0.66),
+        zoom_crop_box=(0.06, 0.43, 0.94, 0.66),
+        label="UCB1 Focuses on Fast worker-1 & worker-4",
+        box_color=(16, 185, 129),
+    )
+    ann_failover = _annotate_with_zoom(
+        shots / "07_worker_failover.png",
+        "07_failover_zoom.png",
+        highlight_box=(0.06, 0.49, 0.94, 0.56),
+        zoom_crop_box=(0.06, 0.43, 0.94, 0.66),
+        label="worker-1 DOWN -> 10/10 Batch Succeeds",
+        box_color=(239, 68, 68),
+    )
+    ann_purge = _annotate_with_zoom(
+        shots / "08_recovery_and_consent_purge.png",
+        "08_purge_zoom.png",
+        highlight_box=(0.06, 0.34, 0.49, 0.42),
+        zoom_crop_box=(0.05, 0.30, 0.50, 0.43),
+        label="worker-1 Recovered & History Purged",
+        box_color=(16, 185, 129),
+    )
+
     prs = Presentation()
     prs.slide_width = Inches(13.333)
     prs.slide_height = Inches(7.5)
@@ -127,59 +245,52 @@ def main() -> None:
         },
         {
             "title": "Live UI Demo 1: Cluster Health & Authentication Gate",
-            "subtitle": "All 4 workers healthy on startup; invalid credentials rejected with HTTP 401",
+            "subtitle": "All 4 workers healthy on startup; invalid credentials rejected with HTTP 401 (zoomed callout)",
             "images": [
-                ROOT / "evidence" / "screenshots" / "01_initial_cluster_health.png",
-                ROOT / "evidence" / "screenshots" / "02_invalid_login_rejected.png",
+                shots / "01_initial_cluster_health.png",
+                ann_login,
             ],
             "notes": (
                 "Now let's walk through the live web dashboard captured by our automated Playwright demo. "
                 "On the left, we see all four workers online and healthy, with the Lamport clock tracking control-plane events. "
-                "On the right, we test identity verification required by the project guide: attempting to log in with "
-                "invalid credentials is immediately rejected with HTTP 401 before any AI service is provided."
+                "On the right, look at the zoomed red callout: attempting to log in with invalid credentials is immediately "
+                "rejected with HTTP 401 ('Invalid username or password') before any AI service is provided."
             ),
         },
         {
             "title": "Live UI Demo 2: Explicit User Consent Enforcement",
-            "subtitle": "Users who decline consent (consent=false) are blocked with HTTP 403",
-            "image": ROOT / "evidence" / "screenshots" / "03_consent_blocked.png",
-            "caption": "Data minimization: raw input text is never stored; only SHA-256 digests are persisted after consent.",
+            "subtitle": "Users who decline consent (consent=false) are blocked with HTTP 403 (zoomed callout)",
+            "image": ann_consent,
+            "caption": "Highlighted & zoomed callout: Gateway blocks inference with 'Consent required' until user opts in.",
             "notes": (
                 "In this step, a new user registers without checking the consent box. "
-                "When they try to submit an AI inference job, the gateway blocks the request with HTTP 403: "
-                "'Consent required'. Even after consent is granted, NeuroRoute protects personal data by hashing "
-                "raw input payloads with SHA-256 instead of storing plaintext."
+                "As shown in the zoomed yellow callout, when they try to submit an AI inference job, the gateway blocks "
+                "the request with HTTP 403: 'Consent required'. Even after consent is granted, NeuroRoute protects personal "
+                "data by hashing raw input payloads with SHA-256 instead of storing plaintext."
             ),
         },
         {
-            "title": "Live UI Demo 3: Round-Robin vs. Least-Connections vs. AI UCB1",
-            "subtitle": "Watching the SmartRouter learn to avoid slow worker-3 in real time",
-            "images": [
-                ROOT / "evidence" / "screenshots" / "04_round_robin_batch.png",
-                ROOT / "evidence" / "screenshots" / "06_ucb1_smart_routing.png",
-            ],
+            "title": "Live UI Demo 3: Round-Robin vs. AI UCB1 Smart Routing",
+            "subtitle": "Zoomed telemetry highlights how UCB1 learns to favor fast nodes and avoid slow worker-3",
+            "images": [ann_rr, ann_ucb1],
             "notes": (
                 "Here we compare scheduling strategies directly in the live UI using 10-job batches. "
-                "On the left, Round-Robin sends jobs blindly to every worker, including the slow 140-millisecond worker-3, "
-                "which pushes job latency over 150 milliseconds. "
-                "On the right, after switching to AI UCB1 Bandit + EWMA, look at the UCB Pulls and Avg Reward columns: "
-                "the router learns that worker-1 and worker-4 have much higher rewards and routes the batch to them, "
-                "keeping job latencies around 15 to 25 milliseconds."
+                "On the left, look at the zoomed Round-Robin telemetry: it sends jobs blindly to every worker, including "
+                "the slow 140-millisecond worker-3, pushing latencies up. "
+                "On the right, look at the zoomed green UCB1 telemetry: the router learns that worker-1 and worker-4 have "
+                "higher rewards and concentrates requests on them, keeping latencies consistently low."
             ),
         },
         {
             "title": "Live UI Demo 4: Container Failure & Consent Revocation",
-            "subtitle": "10/10 jobs complete when worker-1 is stopped; Revoke & Purge erases user history",
-            "images": [
-                ROOT / "evidence" / "screenshots" / "07_worker_failover.png",
-                ROOT / "evidence" / "screenshots" / "08_recovery_and_consent_purge.png",
-            ],
+            "subtitle": "Zoomed callouts: worker-1 DOWN failover (10/10 succeed) and recovery + history purge",
+            "images": [ann_failover, ann_purge],
             "notes": (
-                "Next, we demonstrate fault tolerance and privacy. On the left, we stopped the neuroroute-worker-1 "
-                "container using docker stop. The dashboard marks worker-1 as DOWN in red, the circuit breaker trips, "
-                "and all 10 out of 10 jobs in the batch still succeed via healthy fallback workers. "
-                "On the right, worker-1 is restarted and returns to HEALTHY, and clicking 'Revoke & Purge' immediately "
-                "erases the user's stored job history from SQLite."
+                "Next, we demonstrate fault tolerance and privacy. On the left, look at the zoomed red callout: we stopped "
+                "neuroroute-worker-1 with docker stop, the dashboard marks worker-1 as DOWN, the circuit breaker trips, "
+                "and all 10 out of 10 jobs still succeed via healthy fallback workers. "
+                "On the right, look at the green callout: worker-1 is restarted and returns to HEALTHY, and clicking "
+                "'Revoke & Purge' immediately erases the user's stored job history from SQLite."
             ),
         },
         {
@@ -202,7 +313,7 @@ def main() -> None:
 
     notes_md_lines = [
         "# NeuroRoute Demo Video Speaker Notes (<= 10 Minutes)\n",
-        "Open `NeuroRoute_Demo_Presentation.pptx` in PowerShell / PowerPoint (Presenter View) and read through the slides below—no live clicking required.\n",
+        "Open `NeuroRoute_Demo_Presentation.pptx` in PowerPoint (Presenter View) and read through the slides below—no live clicking required.\n",
     ]
 
     for idx, spec in enumerate(slides_spec, start=1):

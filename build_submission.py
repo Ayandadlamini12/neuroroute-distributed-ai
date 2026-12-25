@@ -32,6 +32,7 @@ INCLUDE_FILES = [
     "src/gateway/app.py",
     "src/gateway/static/index.html",
     "experiments/run_benchmarks.py",
+    "experiments/graphical_demo.py",
     "tests/test_lamport_and_ai.py",
     "tests/test_router_scheduling.py",
     "tests/test_security_and_consent.py",
@@ -41,6 +42,11 @@ INCLUDE_FILES = [
     "evidence/figures/architecture_diagram.png",
     "evidence/figures/scheduling_comparison.png",
     "evidence/figures/concurrency_scaling.png",
+    "evidence/screenshots/01_consent_blocked.png",
+    "evidence/screenshots/02_round_robin_batch.png",
+    "evidence/screenshots/03_ucb1_smart_routing.png",
+    "evidence/screenshots/04_worker_failover.png",
+    "evidence/screenshots/05_consent_revoked_purged.png",
 ]
 
 

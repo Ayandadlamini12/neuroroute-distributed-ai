@@ -28,6 +28,12 @@
       "type": "shell",
       "command": "python experiments/run_benchmarks.py",
       "problemMatcher": []
+    },
+    {
+      "label": "NeuroRoute: Run Graphical Demo (Screenshots)",
+      "type": "shell",
+      "command": "python experiments/graphical_demo.py --visible",
+      "problemMatcher": []
     }
   ]
 }

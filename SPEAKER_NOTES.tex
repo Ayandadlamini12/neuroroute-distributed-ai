@@ -1,0 +1,75 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=22mm,headheight=14pt]{geometry}
+\usepackage{xcolor,fancyhdr,parskip,hyperref}
+\definecolor{ndhugreen}{HTML}{195B43}
+\definecolor{ink}{HTML}{1C2B39}
+\hypersetup{colorlinks=true,linkcolor=ndhugreen,urlcolor=ndhugreen,pdftitle={NeuroRoute Demo Video Speaker Notes},pdfauthor={Ayanda Sibusiso Dlamini}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{ink}NeuroRoute | Demo Video Speaker Notes ($\le$ 10 Min)}
+\fancyhead[R]{\small\color{ink}411221337}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newcommand{\slidenote}[2]{%
+  \vspace{4pt}%
+  \noindent{\large\bfseries\color{ndhugreen}#1}\par
+  \vspace{2pt}%
+  \noindent #2\par
+  \vspace{6pt}%
+  \noindent{\color{gray!35}\rule{\textwidth}{0.5pt}}%
+}
+
+\begin{document}
+\begin{center}
+{\LARGE\bfseries\color{ndhugreen} NeuroRoute Demo Video Speaker Notes\par}
+\vspace{4pt}
+{\normalsize\color{ink} Ayanda Sibusiso Dlamini (411221337) \textbar{} National Dong Hwa University \textbar{} Distributed Systems\par}
+\vspace{4pt}
+{\small\color{gray} Open \texttt{NeuroRoute\_Demo\_Presentation\_v2.pptx} in PowerPoint and read through each slide below ($\le$ 10 minutes).\par}
+\end{center}
+\vspace{4pt}
+
+\slidenote{Slide 1: Cover Page --- NeuroRoute}{%
+Hello everyone, my name is Ayanda Sibusiso Dlamini, student ID 411221337, from National Dong Hwa University. This is my Distributed Systems Final Term Project presentation for NeuroRoute: an AI-Driven Smart Load Balancer and Distributed Telemetry Control Plane.%
+}
+
+\slidenote{Slide 2: Introduction to the Problem --- Why Static Routing Fails}{%
+Let's start with the problem NeuroRoute solves. Look at the left side of this scenario diagram: in a real distributed AI cluster, workers do not all have the same speed---some are fast, some are slow due to CPU load, and some may crash. A traditional Round-Robin load balancer routes blindly 1-2-3-4. So it keeps sending traffic to the slow 140-millisecond \texttt{worker-3}, inflating tail latency, and sends requests to crashed nodes causing errors. On the right, NeuroRoute places an authenticated, consent-enforcing gateway and an AI SmartRouter in front of the cluster. Using UCB1 + EWMA, it learns which workers are fastest, avoids slow \texttt{worker-3}, and uses a circuit breaker to fail over automatically when a worker crashes.%
+}
+
+\slidenote{Slide 3: Project Overview \& Course Alignment}{%
+In normal distributed systems, static Round-Robin routing sends traffic equally to all workers, even when some workers are much slower or overloaded. NeuroRoute solves this by putting AI directly inside the distributed router using a UCB1 Contextual Bandit combined with EWMA latency tracking, while executing AI text classification across four independent worker containers.%
+}
+
+\slidenote{Slide 4: System Architecture --- 6-Container Docker Compose Cluster}{%
+Here is the system architecture. All six services run in separate Docker containers. Users interact only with the FastAPI Gateway on port 8000. Inside the gateway, every request passes through PBKDF2 authentication and an explicit consent check before reaching the SmartRouter. The SmartRouter distributes AI inference requests across four heterogeneous worker containers: \texttt{worker-1} and \texttt{worker-4} are fast (10 and 15\,ms), \texttt{worker-2} is medium (40\,ms), and \texttt{worker-3} is slow (140\,ms). Workers also publish periodic heartbeats to Redis, and all events carry Lamport logical timestamps.%
+}
+
+\slidenote{Slide 5: Docker Compose Deployment \& Automated Test Suite}{%
+This terminal capture shows the live Docker Compose environment running all six containers---gateway, redis, and workers 1 through 4---alongside our automated pytest suite. All seven unit and integration tests pass, covering causal ordering with Lamport clocks, multi-domain AI classification, UCB1 routing preference, automatic failover, password hashing, consent gating, and cross-user isolation.%
+}
+
+\slidenote{Slide 6: Live UI Demo 1 --- Cluster Health \& Authentication Gate}{%
+Now let's walk through the live web dashboard captured by our automated Playwright demo. On the left, we see all four workers online and healthy, with the Lamport clock tracking control-plane events. On the right, look at the zoomed red callout: attempting to log in with invalid credentials is immediately rejected with HTTP 401 (`Invalid username or password') before any AI service is provided.%
+}
+
+\slidenote{Slide 7: Live UI Demo 2 --- Explicit User Consent Enforcement}{%
+In this step, a new user registers without checking the consent box. As shown in the zoomed yellow callout, when they try to submit an AI inference job, the gateway blocks the request with HTTP 403: `Consent required'. Even after consent is granted, NeuroRoute protects personal data by hashing raw input payloads with SHA-256 instead of storing plaintext.%
+}
+
+\slidenote{Slide 8: Live UI Demo 3 --- Round-Robin vs. AI UCB1 Smart Routing}{%
+Here we compare scheduling strategies directly in the live UI using 10-job batches. On the left, look at the zoomed Round-Robin telemetry: it sends jobs blindly to every worker, including the slow 140-millisecond \texttt{worker-3}, pushing latencies up. On the right, look at the zoomed green UCB1 telemetry: the router learns that \texttt{worker-1} and \texttt{worker-4} have higher rewards and concentrates requests on them, keeping latencies consistently low.%
+}
+
+\slidenote{Slide 9: Live UI Demo 4 --- Container Failure \& Consent Revocation}{%
+Next, we demonstrate fault tolerance and privacy. On the left, look at the zoomed red callout: we stopped \texttt{neuroroute-worker-1} with \texttt{docker stop}, the dashboard marks \texttt{worker-1} as DOWN, the circuit breaker trips, and all 10 out of 10 jobs still succeed via healthy fallback workers. On the right, look at the green callout: \texttt{worker-1} is restarted and returns to HEALTHY, and clicking `Revoke \& Purge' immediately erases the user's stored job history from SQLite.%
+}
+
+\slidenote{Slide 10: Quantitative Benchmark Results (Live 6-Container Cluster)}{%
+Finally, here are the quantitative benchmark results measured against our 6-container cluster. On the left, across 40 concurrent requests per strategy, UCB1 achieved 23.91 milliseconds average latency and 31.26 milliseconds p95 latency---a 2.68$\times$ average speedup and 4.90$\times$ tail-latency reduction compared to Round-Robin's 64.06\,ms average and 153.04\,ms p95. On the right, scaling from 1 to 8 concurrent clients increased throughput from 2.99 to 10.44 requests per second, a 3.49$\times$ speedup. Thank you for watching!%
+}
+
+\end{document}

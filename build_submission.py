@@ -12,6 +12,7 @@ INCLUDE_FILES = [
     "README.md",
     "DEMO_GUIDE.md",
     "SPEAKER_NOTES.md",
+    "SPEAKER_NOTES.pdf",
     "NeuroRoute_Demo_Presentation_v2.pptx",
     "requirements.txt",
     "pytest.ini",
